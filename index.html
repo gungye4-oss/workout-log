@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10141c">
+<meta name="description" content="운동 기록, 종목별 히스토리, 중량 변화 통계를 관리하는 개인 운동 기록장">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>운동 기록장</title>
+<style>
+:root{color-scheme:dark;--bg:#10141c;--panel:#191f2b;--panel2:#222a38;--line:#303a4b;--txt:#f3f5f8;--muted:#9aa6b7;--blue:#5794ff;--green:#38c995;--red:#ff6875;--radius:18px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;padding:env(safe-area-inset-top) 14px calc(24px + env(safe-area-inset-bottom));max-width:650px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 2px 14px}h1{font-size:22px;margin:0;letter-spacing:-.7px}.sub{color:var(--muted);font-size:12px;margin-top:3px}
+button,input,select{font:inherit}button{cursor:pointer;border:0}.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line);padding:9px 12px;border-radius:11px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:8px 0 14px}.tab{padding:11px 5px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-weight:650}.tab.active{background:var(--blue);border-color:var(--blue);color:white}
+.view{display:none}.view.active{display:block}.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:13px}.card h2{font-size:15px;margin:0 0 13px}.datebar{display:grid;grid-template-columns:42px 1fr 42px;gap:8px;margin-bottom:13px}.datebar input{min-width:0;text-align:center;font-weight:700}
+input,select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px;color:var(--txt);outline:none;min-height:44px}input:focus,select:focus{border-color:var(--blue)}
+label{display:block;color:var(--muted);font-size:12px;margin:0 0 5px}.field{min-width:0}.formgrid{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;margin:10px 0}.primary{width:100%;padding:13px;border-radius:12px;background:var(--blue);color:white;font-weight:750;margin-top:8px}.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--txt);padding:10px 12px;border-radius:10px}.danger{color:var(--red);border-color:#633640}
+.prev{background:#172b48;border:1px solid #294b78;padding:10px 12px;border-radius:12px;margin:10px 0;color:#c8dcff;font-size:13px;display:none}.prev.show{display:block}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.stat{background:var(--panel2);padding:11px;border-radius:12px;min-width:0}.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{display:block;font-size:17px;margin-top:3px;overflow-wrap:anywhere}
+.item{background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:12px;margin-top:9px;display:flex;justify-content:space-between;gap:8px;align-items:center}.item-main{min-width:0}.item-name{font-weight:700;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:12px;margin-top:3px}.actions{display:flex;gap:5px;flex-shrink:0}.actions button{padding:7px 9px;font-size:11px;border-radius:9px;background:transparent;border:1px solid var(--line);color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:24px 8px;font-size:13px}.muted{color:var(--muted)}.section-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.section-head h2{margin:0}.filter{margin:10px 0}.history-date{color:#8bb7ff;font-weight:700;font-size:13px;margin:14px 0 5px}.history-line{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}.history-line:last-child{border:0}
+.chart-wrap{height:210px;background:var(--panel2);border-radius:13px;padding:10px;position:relative}.chart-wrap canvas{width:100%;height:100%}.legend{font-size:12px;color:var(--muted);margin-top:8px}
+.backup{display:grid;grid-template-columns:1fr 1fr;gap:8px}.backup button,.backup label{margin:0;text-align:center;padding:11px 5px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);color:var(--txt);font-size:12px}
+.note{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.55}
+dialog{width:min(92vw,430px);border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--txt);padding:18px}dialog::backdrop{background:#000a}dialog h2{margin:0 0 14px;font-size:17px}.modal-actions{display:flex;gap:8px;margin-top:14px}.modal-actions button{flex:1}
+.toast{position:fixed;left:50%;bottom:25px;transform:translateX(-50%);background:#e9f1ff;color:#17243a;padding:10px 16px;border-radius:99px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:.2s}.toast.show{opacity:1}
+@media(max-width:390px){body{padding-left:10px;padding-right:10px}.card{padding:13px}.formgrid{grid-template-columns:1fr 1fr}.formgrid .field:first-child{grid-column:1/-1}.stats strong{font-size:15px}}
+</style>
+</head>
+<body>
+<header><div><h1>운동 기록장</h1><div class="sub">기록하고, 비교하고, 꾸준히 성장하기</div></div><button class="ghost" id="todayBtn">오늘</button></header>
+<nav class="tabs">
+<button class="tab active" data-tab="daily">일별 기록</button><button class="tab" data-tab="history">종목별 기록</button><button class="tab" data-tab="stats">통계</button>
+</nav>
+<section class="view active" id="daily">
+<div class="datebar"><button class="ghost" id="prevDay">‹</button><input type="date" id="datePicker"><button class="ghost" id="nextDay">›</button></div>
+<div class="card">
+<h2 id="formTitle">운동 추가</h2>
+<div class="field"><label for="exercise">운동 종목</label><input id="exercise" list="suggestions" placeholder="예: 스쿼트, 벤치프레스" autocomplete="off"><datalist id="suggestions"></datalist></div>
+<div class="prev" id="previousRecord"></div>
+<div class="formgrid">
+<div class="field"><label for="weight">무게 (kg)</label><input id="weight" type="number" min="0" step="0.5" inputmode="decimal" placeholder="예: 40"></div>
+<div class="field"><label for="reps">횟수</label><input id="reps" type="number" min="1" step="1" inputmode="numeric" placeholder="10"></div>
+<div class="field"><label for="sets">세트</label><input id="sets" type="number" min="1" step="1" inputmode="numeric" placeholder="3"></div>
+</div>
+<button class="primary" id="saveBtn">기록 저장</button><button class="secondary" id="cancelEdit" style="display:none;width:100%;margin-top:7px">수정 취소</button>
+</div>
+<div class="card"><div class="section-head"><h2>선택 날짜 운동 내역</h2><span class="muted" id="count">0건</span></div>
+<div class="stats"><div class="stat"><small>총 세트</small><strong id="totalSets">0</strong></div><div class="stat"><small>총 볼륨</small><strong id="volume">0 kg</strong></div><div class="stat"><small>운동 종목</small><strong id="exerciseCount">0</strong></div></div>
+<div id="dailyList"></div></div>
+</section>
+<section class="view" id="history"><div class="card"><h2>종목별 전체 기록</h2><input class="filter" id="historyFilter" list="suggestions" placeholder="운동 종목 검색"><div id="historyList"></div></div></section>
+<section class="view" id="stats"><div class="card"><h2>운동 통계</h2><label for="statsExercise">분석할 종목</label><input id="statsExercise" list="suggestions" placeholder="종목명을 입력하세요"><div class="stats" style="margin-top:12px"><div class="stat"><small>최고 중량</small><strong id="bestWeight">-</strong></div><div class="stat"><small>최고 볼륨 기록</small><strong id="bestVolume">-</strong></div><div class="stat"><small>기록 횟수</small><strong id="sessions">0회</strong></div></div><h2 style="margin-top:16px">중량 변화</h2><div class="chart-wrap"><canvas id="chart"></canvas></div><div class="legend">각 날짜의 가장 높은 기록 중량을 표시합니다.</div></div></section>
+<div class="card"><h2>데이터 백업 및 복원</h2><div class="backup"><button id="exportBtn">JSON 백업</button><label>JSON 불러오기<input id="importFile" type="file" accept=".json,application/json" hidden></label></div><div class="note">기록은 현재 브라우저에 저장됩니다. 브라우저 데이터 삭제나 기기 변경에 대비해 정기적으로 JSON 백업을 권장합니다.</div></div>
+<dialog id="confirmDialog"><h2>기록 삭제</h2><p class="muted">이 운동 기록을 삭제할까요? 삭제 후에는 되돌릴 수 없습니다.</p><div class="modal-actions"><button class="secondary" id="keepBtn">취소</button><button class="primary danger" id="deleteBtn" style="margin:0">삭제</button></div></dialog>
+<div class="toast" id="toast"></div>
+<script>
+(()=> {
+const KEY='workout_log_app_v2';
+const $=id=>document.getElementById(id);
+let data={}, editing=null, pendingDelete=null, toastTimer;
+try{data=JSON.parse(localStorage.getItem(KEY)||'{}');if(!data||typeof data!=='object'||Array.isArray(data))data={}}catch{data={}}
+const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('ko-KR',{maximumFractionDigits:1});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));suggestions()}catch{notify('저장 공간이 부족합니다. JSON 백업 후 데이터를 정리해주세요.')}};
+const logs=date=>(Array.isArray(data[date])?data[date]:[]);
+function notify(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2100)}
+function suggestions(){let names=new Set();Object.values(data).forEach(a=>Array.isArray(a)&&a.forEach(x=>x.name&&names.add(x.name)));$('suggestions').innerHTML=[...names].sort().map(n=>`<option value="${esc(n)}">`).join('')}
+function previous(name,date){if(!name)return null;let ds=Object.keys(data).filter(d=>d<date).sort().reverse();for(const d of ds){let a=logs(d).filter(x=>x.name.toLowerCase()===name.toLowerCase());if(a.length)return {date:d,item:a[a.length-1]}}return null}
+function checkPrevious(){let p=previous($('exercise').value.trim(),$('datePicker').value),box=$('previousRecord');if(!p){box.classList.remove('show');return}let x=p.item;box.textContent=`직전 기록 · ${p.date}  |  ${fmt(x.weight)}kg × ${x.reps}회 × ${x.sets}세트`;box.classList.add('show')}
+function clearForm(){editing=null;$('formTitle').textContent='운동 추가';$('saveBtn').textContent='기록 저장';$('cancelEdit').style.display='none';['exercise','weight','reps','sets'].forEach(id=>$(id).value='');checkPrevious()}
+function renderDaily(){let date=$('datePicker').value,a=logs(date),sets=0,vol=0; a.forEach(x=>{sets+=Number(x.sets)||0;vol+=(Number(x.weight)||0)*(Number(x.reps)||0)*(Number(x.sets)||0)});
+$('count').textContent=`${a.length}건`;$('totalSets').textContent=`${sets}세트`;$('volume').textContent=`${fmt(vol)} kg`;$('exerciseCount').textContent=`${new Set(a.map(x=>x.name)).size}종목`;
+$('dailyList').innerHTML=a.length?a.map(x=>`<div class="item"><div class="item-main"><div class="item-name">${esc(x.name)}</div><div class="meta">${fmt(x.weight)}kg × ${x.reps}회 × ${x.sets}세트 · 볼륨 ${fmt(x.weight*x.reps*x.sets)}kg</div></div><div class="actions"><button data-edit="${esc(x.id)}">수정</button><button class="danger" data-delete="${esc(x.id)}">삭제</button></div></div>`).join(''):'<div class="empty">이 날짜에는 기록이 없습니다.<br>첫 운동을 기록해보세요.</div>';
+checkPrevious()}
+function startEdit(id){let x=logs($('datePicker').value).find(v=>String(v.id)===String(id));if(!x)return;editing=String(id);$('exercise').value=x.name;$('weight').value=x.weight;$('reps').value=x.reps;$('sets').value=x.sets;$('formTitle').textContent='운동 기록 수정';$('saveBtn').textContent='수정 내용 저장';$('cancelEdit').style.display='block';checkPrevious();window.scrollTo({top:0,behavior:'smooth'})}
+function saveWorkout(){let date=$('datePicker').value,name=$('exercise').value.trim(),weight=$('weight').value===''?0:Number($('weight').value),reps=Number($('reps').value),sets=Number($('sets').value);
+if(!date||!name)return notify('날짜와 운동 종목을 입력해주세요.');if(!Number.isFinite(weight)||weight<0||!Number.isInteger(reps)||reps<1||!Number.isInteger(sets)||sets<1)return notify('무게는 0 이상, 횟수와 세트는 1 이상의 정수로 입력해주세요.');
+if(!Array.isArray(data[date]))data[date]=[];let item={id:editing||`${Date.now()}_${Math.random().toString(36).slice(2,7)}`,name,weight,reps,sets};
+if(editing){let i=data[date].findIndex(x=>String(x.id)===editing);if(i>=0)data[date][i]=item}else data[date].push(item);
+save();clearForm();renderDaily();renderHistory();renderStats();notify(editing?'기록을 수정했습니다.':'운동을 기록했습니다.')}
+function deleteRecord(){if(!pendingDelete)return;let {date,id}=pendingDelete;data[date]=logs(date).filter(x=>String(x.id)!==String(id));if(!data[date].length)delete data[date];save();pendingDelete=null;$('confirmDialog').close();renderDaily();renderHistory();renderStats();notify('기록을 삭제했습니다.')}
+function renderHistory(){let q=$('historyFilter').value.trim().toLowerCase(),ds=Object.keys(data).sort().reverse(),out='';ds.forEach(d=>{let a=logs(d).filter(x=>!q||x.name.toLowerCase().includes(q));if(a.length)out+=`<div class="history-date">${d}</div>`+a.map(x=>`<div class="history-line"><b>${esc(x.name)}</b><br><span class="muted">${fmt(x.weight)}kg × ${x.reps}회 × ${x.sets}세트 · ${fmt(x.weight*x.reps*x.sets)}kg</span></div>`).join('')});$('historyList').innerHTML=out||'<div class="empty">검색 결과가 없습니다.</div>'}
+function renderStats(){let q=$('statsExercise').value.trim().toLowerCase(),arr=[];Object.keys(data).sort().forEach(d=>logs(d).forEach(x=>{if(q&&x.name.toLowerCase()!==q)return;arr.push({...x,date:d})}));let best=arr.reduce((m,x)=>Math.max(m,Number(x.weight)||0),0),bv=arr.reduce((m,x)=>Math.max(m,(+x.weight||0)*(+x.reps||0)*(+x.sets||0)),0);$('bestWeight').textContent=arr.length?`${fmt(best)} kg`:'-';$('bestVolume').textContent=arr.length?`${fmt(bv)} kg`:'-';$('sessions').textContent=`${arr.length}건`;
+let byDate={};arr.forEach(x=>byDate[x.date]=Math.max(byDate[x.date]||0,+x.weight||0));drawChart(Object.entries(byDate).sort((a,b)=>a[0].localeCompare(b[0])).slice(-12))}
+function drawChart(points){let c=$('chart'),r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;c.width=Math.max(1,r.width*dpr);c.height=Math.max(1,r.height*dpr);let ctx=c.getContext('2d');ctx.scale(dpr,dpr);let w=r.width,h=r.height,p={l:34,r:10,t:14,b:28},vals=points.map(x=>x[1]),max=Math.max(1,...vals),min=Math.min(0,...vals),span=max-min||1;ctx.clearRect(0,0,w,h);ctx.font='10px system-ui';ctx.fillStyle='#9aa6b7';ctx.strokeStyle='#394456';ctx.lineWidth=1;
+for(let i=0;i<4;i++){let y=p.t+(h-p.t-p.b)*i/3;ctx.beginPath();ctx.moveTo(p.l,y);ctx.lineTo(w-p.r,y);ctx.stroke();ctx.fillText(fmt(max-(max-min)*i/3),2,y+3)}
+if(!points.length){ctx.fillStyle='#9aa6b7';ctx.textAlign='center';ctx.fillText('기록이 쌓이면 중량 변화가 표시됩니다',w/2,h/2);return}
+let coords=points.map((x,i)=>({x:p.l+(points.length===1?(w-p.l-p.r)/2:i*(w-p.l-p.r)/(points.length-1)),y:p.t+(max-x[1])/(span)*(h-p.t-p.b)}));ctx.strokeStyle='#5794ff';ctx.lineWidth=2.5;ctx.beginPath();coords.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.stroke();coords.forEach((v,i)=>{ctx.fillStyle='#5794ff';ctx.beginPath();ctx.arc(v.x,v.y,3.5,0,Math.PI*2);ctx.fill();if(i===0||i===coords.length-1||coords.length<5){ctx.fillStyle='#9aa6b7';ctx.textAlign='center';ctx.fillText(points[i][0].slice(5),v.x,h-8)}})}
+function setTab(tab){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===tab));if(tab==='history')renderHistory();if(tab==='stats')renderStats()}
+function exportJSON(){let blob=new Blob([JSON.stringify({app:'workout-log',version:2,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`workout_backup_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('백업 파일을 만들었습니다.')}
+function importJSON(file){if(!file)return;let reader=new FileReader();reader.onload=()=>{try{let parsed=JSON.parse(reader.result),incoming=parsed.data&&typeof parsed.data==='object'?parsed.data:parsed;if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw 0;let valid={};for(let [d,a] of Object.entries(incoming)){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Array.isArray(a))continue;valid[d]=a.filter(x=>x&&typeof x.name==='string'&&Number.isFinite(Number(x.weight))&&Number.isInteger(Number(x.reps))&&Number.isInteger(Number(x.sets))).map(x=>({id:x.id??`${Date.now()}_${Math.random()}`,name:x.name,weight:Number(x.weight),reps:Number(x.reps),sets:Number(x.sets)}))}
+if(!Object.keys(valid).length)throw 0;let merge=confirm('확인을 누르면 기존 기록과 병합합니다. 취소를 누르면 현재 기록을 불러온 데이터로 교체합니다.');if(merge){for(let [d,a] of Object.entries(valid)){if(!data[d])data[d]=[];let ids=new Set(data[d].map(x=>String(x.id)));a.forEach(x=>{if(ids.has(String(x.id)))x.id=`${x.id}_import`;data[d].push(x)})}}else data=valid;save();renderDaily();renderHistory();renderStats();notify('데이터를 불러왔습니다.')}catch{alert('백업 파일 형식을 확인해주세요.')}finally{$('importFile').value=''}};reader.readAsText(file)}
+$('datePicker').value=today();$('todayBtn').onclick=()=>{$('datePicker').value=today();clearForm();renderDaily()};$('prevDay').onclick=()=>moveDate(-1);$('nextDay').onclick=()=>moveDate(1);
+function moveDate(n){let d=new Date($('datePicker').value+'T12:00:00');d.setDate(d.getDate()+n);$('datePicker').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;clearForm();renderDaily()}
+$('datePicker').onchange=()=>{clearForm();renderDaily()};$('exercise').oninput=checkPrevious;$('saveBtn').onclick=saveWorkout;$('cancelEdit').onclick=clearForm;$('dailyList').onclick=e=>{let edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(edit)startEdit(edit.dataset.edit);if(del){pendingDelete={date:$('datePicker').value,id:del.dataset.delete};$('confirmDialog').showModal()}};
+$('keepBtn').onclick=()=>$('confirmDialog').close();$('deleteBtn').onclick=deleteRecord;document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));$('historyFilter').oninput=renderHistory;$('statsExercise').oninput=renderStats;$('exportBtn').onclick=exportJSON;$('importFile').onchange=e=>importJSON(e.target.files[0]);window.addEventListener('resize',()=>{if($('stats').classList.contains('active'))renderStats()});
+suggestions();renderDaily();renderHistory();renderStats();
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+</script>
+</body></html>

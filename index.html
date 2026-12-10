@@ -111,9 +111,10 @@ function exportJSON(){let blob=new Blob([JSON.stringify({app:'workout-log',versi
 function importJSON(file){if(!file)return;let rd=new FileReader();rd.onload=()=>{try{let v=JSON.parse(rd.result),incoming=v.days?{days:v.days,routines:v.routines||[]}:v.data?{days:v.data,routines:[]}:null;if(!incoming||typeof incoming.days!=='object')throw 0;let fresh={days:{},routines:Array.isArray(incoming.routines)?incoming.routines:[],weekdayRoutines:v.weekdayRoutines||{},favorites:v.favorites||state.favorites||[],appliedWeekdays:v.appliedWeekdays||state.appliedWeekdays||{}};for(let [d,items] of Object.entries(incoming.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Array.isArray(items))continue;fresh.days[d]=items.map(x=>({id:x.id||uid(),name:String(x.name||'운동'),muscle:x.muscle||'기타',mode:x.mode||'standard',restSec:num(x.restSec)||90,sets:Array.isArray(x.sets)?x.sets.map(s=>({id:s.id||uid(),weight:num(s.weight),reps:num(s.reps),rir:s.rir??null,done:!!s.done,dropSets:Array.isArray(s.dropSets)?s.dropSets.map(ds=>({id:ds.id||uid(),weight:num(ds.weight),reps:num(ds.reps),done:!!ds.done})):[]})):Array.from({length:num(x.sets)||1},()=>({id:uid(),weight:num(x.weight),reps:num(x.reps),rir:null,done:true}))}))}if(!Object.keys(fresh.days).length)throw 0;if(confirm('확인을 누르면 기존 기록과 병합합니다. 취소를 누르면 불러온 데이터로 교체합니다.')){Object.entries(fresh.days).forEach(([d,a])=>{state.days[d]||=[];state.days[d].push(...a)});state.routines.push(...fresh.routines)}else state=fresh;save();renderWorkout();renderHistory();renderAnalysis();renderRoutines();notify('데이터를 불러왔습니다.')}catch{alert('백업 파일 형식을 확인해주세요.')}};rd.readAsText(file)}
 function setTab(t){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===t));if(t==='history')renderHistory();if(t==='analysis')renderAnalysis();if(t==='routines')renderRoutines()}
 $('datePicker').value=today();$('todayBtn').onclick=()=>{$('datePicker').value=today();applyWeekdayIfEmpty();renderWorkout()};$('prevDay').onclick=()=>moveDate(-1);$('nextDay').onclick=()=>moveDate(1);$('datePicker').onchange=()=>{applyWeekdayIfEmpty();renderWorkout();if($('history').classList.contains('active'))renderCalendar()};
-$('newExerciseMode').onchange=()=>{$('modeHelp').textContent=({'standard':'바벨·머신 등 기구 전체에 표시된 무게를 입력합니다.','per_hand':'덤벨은 한 손에 든 무게를 입력합니다. 총 볼륨 계산에는 양쪽 무게를 반영합니다.','bodyweight':'풀업·푸시업·딥스 등 맨몸 운동입니다. 중량 없이 횟수와 RIR만 기록합니다.','weighted_bodyweight':'맨몸 운동에 추가한 무게만 입력합니다. 예: 풀업 +10kg.','assisted':'어시스트 풀업 등에서 기계가 보조하는 무게를 입력합니다.'})[$('newExerciseMode').value]};$('addExercise').onclick=()=>{editIndex=null;$('exerciseDialogTitle').textContent='운동 종목 추가';$('confirmExercise').textContent='추가';$('newExerciseName').value='';$('catalogSearch').value='';$('catalogMuscle').value='전체';renderCatalog();$('exerciseDialog').showModal()};$('cancelExercise').onclick=()=>$('exerciseDialog').close();$('confirmExercise').onclick=saveExercise;$('workoutList').onclick=workoutClick;$('exerciseDialog').onclick=workoutClick;let dragTimer=null,dragIndex=null,dragging=false,dragCard=null,dragPlaceholder=null,dragStartY=0;
+$('newExerciseMode').onchange=()=>{$('modeHelp').textContent=({'standard':'바벨·머신 등 기구 전체에 표시된 무게를 입력합니다.','per_hand':'덤벨은 한 손에 든 무게를 입력합니다. 총 볼륨 계산에는 양쪽 무게를 반영합니다.','bodyweight':'풀업·푸시업·딥스 등 맨몸 운동입니다. 중량 없이 횟수와 RIR만 기록합니다.','weighted_bodyweight':'맨몸 운동에 추가한 무게만 입력합니다. 예: 풀업 +10kg.','assisted':'어시스트 풀업 등에서 기계가 보조하는 무게를 입력합니다.'})[$('newExerciseMode').value]};$('addExercise').onclick=()=>{editIndex=null;$('exerciseDialogTitle').textContent='운동 종목 추가';$('confirmExercise').textContent='추가';$('newExerciseName').value='';$('catalogSearch').value='';$('catalogMuscle').value='전체';renderCatalog();$('exerciseDialog').showModal()};$('cancelExercise').onclick=()=>$('exerciseDialog').close();$('confirmExercise').onclick=saveExercise;$('workoutList').onclick=workoutClick;$('exerciseDialog').onclick=workoutClick;let dragTimer=null,dragIndex=null,dragging=false,dragCard=null,dragPlaceholder=null,dragStartY=0,dragPointerX=0,dragPointerY=0,dragScrollFrame=null;
 const clearDrag=()=>{
   clearTimeout(dragTimer);
+  if(dragScrollFrame!==null){cancelAnimationFrame(dragScrollFrame);dragScrollFrame=null;}
   if(dragCard){
     dragCard.classList.remove('dragging');
     dragCard.style.position='';dragCard.style.left='';dragCard.style.top='';
@@ -125,12 +126,41 @@ const clearDrag=()=>{
   document.getElementById('workout').classList.remove('drag-mode');
   $('reorderMode').textContent='순서 변경';
 };
+function placeDragPlaceholder(){
+  if(!dragging||!dragCard||!dragPlaceholder)return;
+  dragCard.style.transform=`translateY(${dragPointerY-dragStartY}px)`;
+  const under=document.elementFromPoint(dragPointerX,dragPointerY);
+  const target=under?.closest('.exercise');
+  if(!target||target===dragCard||!$('workoutList').contains(target))return;
+  const r=target.getBoundingClientRect();
+  const before=dragPointerY<r.top+r.height/2;
+  if(before)target.parentNode.insertBefore(dragPlaceholder,target);
+  else target.parentNode.insertBefore(dragPlaceholder,target.nextSibling);
+}
+function autoScrollWhileDragging(){
+  if(!dragging)return;
+  const edge=88, maxSpeed=17, h=window.innerHeight;
+  let delta=0;
+  if(dragPointerY<edge){
+    const ratio=Math.min(1,(edge-dragPointerY)/edge);
+    delta=-Math.max(2,Math.ceil(maxSpeed*ratio));
+  }else if(dragPointerY>h-edge){
+    const ratio=Math.min(1,(dragPointerY-(h-edge))/edge);
+    delta=Math.max(2,Math.ceil(maxSpeed*ratio));
+  }
+  if(delta){
+    const before=window.scrollY;
+    window.scrollBy(0,delta);
+    if(window.scrollY!==before)placeDragPlaceholder();
+  }
+  dragScrollFrame=requestAnimationFrame(autoScrollWhileDragging);
+}
 $('workoutList').addEventListener('pointerdown',e=>{
   const h=e.target.closest('[data-draghandle]');if(!h)return;
   e.preventDefault();
   const card=h.closest('.exercise');if(!card)return;
   const idx=Number(card.dataset.exerciseIndex);
-  dragStartY=e.clientY;
+  dragStartY=e.clientY;dragPointerY=e.clientY;dragPointerX=e.clientX;
   dragTimer=setTimeout(()=>{
     dragIndex=idx;dragging=true;dragCard=card;
     const rect=card.getBoundingClientRect();
@@ -145,21 +175,15 @@ $('workoutList').addEventListener('pointerdown',e=>{
     $('reorderMode').textContent='배치 완료';
     if(navigator.vibrate)navigator.vibrate(35);
     notify('운동 카드를 위아래로 끌어 원하는 위치에 놓으세요.');
+    dragScrollFrame=requestAnimationFrame(autoScrollWhileDragging);
   },420);
 });
 document.addEventListener('pointermove',e=>{
   if(!dragging||!dragCard||!dragPlaceholder)return;
   e.preventDefault();
-  const dy=e.clientY-dragStartY;
-  dragCard.style.transform=`translateY(${dy}px)`;
-  const under=document.elementFromPoint(e.clientX,e.clientY);
-  const target=under?.closest('.exercise');
-  if(!target||target===dragCard||!$('workoutList').contains(target))return;
-  const r=target.getBoundingClientRect();
-  const before=e.clientY<r.top+r.height/2;
-  if(before)target.parentNode.insertBefore(dragPlaceholder,target);
-  else target.parentNode.insertBefore(dragPlaceholder,target.nextSibling);
-});
+  dragPointerX=e.clientX;dragPointerY=e.clientY;
+  placeDragPlaceholder();
+},{passive:false});
 const finishDrag=()=>{
   clearTimeout(dragTimer);
   if(!dragging){return;}
